@@ -152,6 +152,11 @@ body{font-family:'Zen Maru Gothic',sans-serif;background:#f0f8ff;min-height:100v
 .sa-btn:hover{background:var(--sky)}
 .sa-btn.sel{background:var(--sky);border-color:var(--sky3);color:var(--skytext);font-weight:700}
 
+/* 分からないボタン */
+.dontknow-btn{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#888;border:1.5px solid #ddd;border-radius:999px;padding:8px 18px;font-size:13px;cursor:pointer;transition:all 0.15s;font-family:'Zen Maru Gothic',sans-serif;font-weight:500;margin-left:8px}
+.dontknow-btn:hover{background:#f5f5f5}
+.btn-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+
 /* メッセージボックス */
 .msg-box{font-size:13px;color:var(--skytext2);line-height:1.7;padding:10px 14px;background:var(--sky);border-radius:var(--r16);margin-bottom:1rem;border:1px solid var(--sky2)}
 
@@ -187,20 +192,86 @@ body{font-family:'Zen Maru Gothic',sans-serif;background:#f0f8ff;min-height:100v
 </div>
 
 <script>
-const TEST1=[
-  {q:"x² + 5x + 6", a:"(x + 2)(x + 3)", hint:"たし算5・かけ算6になる2数を探す"},
-  {q:"x² − 9",      a:"(x + 3)(x − 3)", hint:"差の公式: x² − 3²"},
-  {q:"x² + 6x + 9", a:"(x + 3)²",       hint:"完全平方: 6=2×3, 9=3²"},
-  {q:"3x² − 75",    a:"3(x+5)(x−5)",    hint:"共通因数3を先に括り出す → 差の公式"},
-  {q:"x² + 8x + 16",a:"(x + 4)²",       hint:"完全平方: 8=2×4, 16=4²"}
+// ランダムシャッフル
+function shuffle(arr){return [...arr].sort(()=>Math.random()-0.5);}
+
+// パターン別プール（各テストで同じ比率になるよう管理）
+// 各パターン：基本形2問・差の公式2問・完全平方2問・共通因数2問・応用2問 = 計10問
+const POOL_KIHON=[
+  {q:"x² + 5x + 6",   a:"(x+2)(x+3)",  hint:"2+3=5、2×3=6"},
+  {q:"x² + 7x + 10",  a:"(x+2)(x+5)",  hint:"2+5=7、2×5=10"},
+  {q:"x² + 7x + 12",  a:"(x+3)(x+4)",  hint:"3+4=7、3×4=12"},
+  {q:"x² + 9x + 20",  a:"(x+4)(x+5)",  hint:"4+5=9、4×5=20"},
+  {q:"x² − 2x − 8",   a:"(x+2)(x−4)",  hint:"2+(−4)=−2、2×(−4)=−8"},
+  {q:"x² − x − 12",   a:"(x+3)(x−4)",  hint:"3+(−4)=−1、3×(−4)=−12"},
+  {q:"x² + x − 6",    a:"(x+3)(x−2)",  hint:"3+(−2)=1、3×(−2)=−6"},
+  {q:"x² − 3x − 10",  a:"(x+2)(x−5)",  hint:"2+(−5)=−3、2×(−5)=−10"},
 ];
-const TEST2=[
-  {q:"x² + 6x + 9",  a:"(x + 3)²",      hint:"完全平方: 6=2×3, 9=3²"},
-  {q:"x² − 16",      a:"(x+4)(x−4)",    hint:"差の公式: x²−4²"},
-  {q:"x² + 9x + 20", a:"(x+4)(x+5)",    hint:"基本形: 4+5=9, 4×5=20"},
-  {q:"3x² − 27",     a:"3(x+3)(x−3)",   hint:"共通因数3 → 差の公式"},
-  {q:"x² + 4x + 4",  a:"(x + 2)²",      hint:"完全平方: 4=2×2, 4=2²"}
+const POOL_SA=[
+  {q:"x² − 9",         a:"(x+3)(x−3)",   hint:"差の公式: x²−3²"},
+  {q:"x² − 16",        a:"(x+4)(x−4)",   hint:"差の公式: x²−4²"},
+  {q:"x² − 25",        a:"(x+5)(x−5)",   hint:"差の公式: x²−5²"},
+  {q:"x² − 49",        a:"(x+7)(x−7)",   hint:"差の公式: x²−7²"},
+  {q:"x² − 36",        a:"(x+6)(x−6)",   hint:"差の公式: x²−6²"},
+  {q:"x² − 64",        a:"(x+8)(x−8)",   hint:"差の公式: x²−8²"},
 ];
+const POOL_KANZEN=[
+  {q:"x² + 6x + 9",    a:"(x+3)²",       hint:"完全平方: 6=2×3, 9=3²"},
+  {q:"x² + 8x + 16",   a:"(x+4)²",       hint:"完全平方: 8=2×4, 16=4²"},
+  {q:"x² + 10x + 25",  a:"(x+5)²",       hint:"完全平方: 10=2×5, 25=5²"},
+  {q:"x² + 12x + 36",  a:"(x+6)²",       hint:"完全平方: 12=2×6, 36=6²"},
+  {q:"x² − 6x + 9",    a:"(x−3)²",       hint:"完全平方: −6=2×(−3), 9=(−3)²"},
+  {q:"x² − 8x + 16",   a:"(x−4)²",       hint:"完全平方: −8=2×(−4), 16=(−4)²"},
+  {q:"x² − 10x + 25",  a:"(x−5)²",       hint:"完全平方: −10=2×(−5), 25=(−5)²"},
+  {q:"x² + 4x + 4",    a:"(x+2)²",       hint:"完全平方: 4=2×2, 4=2²"},
+];
+const POOL_KYOTU=[
+  {q:"2x² + 8x",       a:"2x(x+4)",      hint:"共通因数2xを括り出す"},
+  {q:"3x² + 6x",       a:"3x(x+2)",      hint:"共通因数3xを括り出す"},
+  {q:"4x² + 8x",       a:"4x(x+2)",      hint:"共通因数4xを括り出す"},
+  {q:"2x² − 2",        a:"2(x+1)(x−1)",  hint:"共通因数2 → 差の公式"},
+  {q:"3x² − 27",       a:"3(x+3)(x−3)",  hint:"共通因数3 → 差の公式"},
+  {q:"4x² − 36",       a:"4(x+3)(x−3)",  hint:"共通因数4 → 差の公式"},
+  {q:"5x² − 20",       a:"5(x+2)(x−2)",  hint:"共通因数5 → 差の公式"},
+  {q:"2x² + 8x + 8",   a:"2(x+2)²",      hint:"共通因数2 → 完全平方"},
+];
+const POOL_OYO=[
+  {q:"x(x+2)+3(x+2)",  a:"(x+2)(x+3)",   hint:"共通因数(x+2)を括り出す"},
+  {q:"x(x−3)+2(x−3)",  a:"(x−3)(x+2)",   hint:"共通因数(x−3)を括り出す"},
+  {q:"x(x+4)+5(x+4)",  a:"(x+4)(x+5)",   hint:"共通因数(x+4)を括り出す"},
+  {q:"(x+3)² − 16",    a:"(x+7)(x−1)",   hint:"(x+3)²−4² → (x+3+4)(x+3−4)"},
+  {q:"(x+1)² − 9",     a:"(x+4)(x−2)",   hint:"(x+1)²−3² → (x+1+3)(x+1−3)"},
+  {q:"(x+2)² − 25",    a:"(x+7)(x−3)",   hint:"(x+2)²−5² → (x+2+5)(x+2−5)"},
+  {q:"(x−2)² − 9",     a:"(x+1)(x−5)",   hint:"(x−2)²−3² → (x−2+3)(x−2−3)"},
+  {q:"(x+4)² − 1",     a:"(x+5)(x+3)",   hint:"(x+4)²−1² → (x+4+1)(x+4−1)"},
+];
+
+// 各パターンから2問ずつランダム選出して10問テストを作る
+function makeTest(kPool,sPool,kpPool,kyPool,oPool){
+  return [
+    ...shuffle(kPool).slice(0,2),
+    ...shuffle(sPool).slice(0,2),
+    ...shuffle(kpPool).slice(0,2),
+    ...shuffle(kyPool).slice(0,2),
+    ...shuffle(oPool).slice(0,2),
+  ];
+}
+
+// 力試しと再テストは別プールから選ぶ（問題が重複しにくいよう半分ずつ分ける）
+const TEST1=makeTest(
+  shuffle(POOL_KIHON).slice(0,4),
+  shuffle(POOL_SA).slice(0,3),
+  shuffle(POOL_KANZEN).slice(0,4),
+  shuffle(POOL_KYOTU).slice(0,4),
+  shuffle(POOL_OYO).slice(0,4)
+);
+const TEST2=makeTest(
+  shuffle(POOL_KIHON).slice(4,8),
+  shuffle(POOL_SA).slice(3,6),
+  shuffle(POOL_KANZEN).slice(4,8),
+  shuffle(POOL_KYOTU).slice(4,8),
+  shuffle(POOL_OYO).slice(4,8)
+);
 const STEP1_QS=[
   {f:"x² + 8x + 16", opts:["基本形","完全平方","差の公式","共通因数"], ans:1,
    ok:"完全平方！ 8=2×4, 16=4² なので (x+4)²。",
@@ -222,9 +293,47 @@ const STEP1_QS=[
    why:"複数手順：まず共通因数チェック → 残りに公式を当てる。"}
 ];
 
-let p0={evals:Array(5).fill(null),cur:0,done:false};
+const STEP2_QS=[
+  {f:"x² + 3x + 2",  a:"(x+1)(x+2)",   hint:"1+2=3、1×2=2"},
+  {f:"x² + 5x + 4",  a:"(x+1)(x+4)",   hint:"1+4=5、1×4=4"},
+  {f:"x² + 7x + 6",  a:"(x+1)(x+6)",   hint:"1+6=7、1×6=6"},
+  {f:"x² + 5x + 6",  a:"(x+2)(x+3)",   hint:"2+3=5、2×3=6"},
+  {f:"x² + 7x + 10", a:"(x+2)(x+5)",   hint:"2+5=7、2×5=10"},
+  {f:"x² + 8x + 15", a:"(x+3)(x+5)",   hint:"3+5=8、3×5=15"},
+  {f:"x² − 3x + 2",  a:"(x−1)(x−2)",   hint:"(−1)+(−2)=−3、(−1)×(−2)=2"},
+  {f:"x² − 5x + 6",  a:"(x−2)(x−3)",   hint:"(−2)+(−3)=−5、(−2)×(−3)=6"},
+  {f:"x² − 7x + 12", a:"(x−3)(x−4)",   hint:"(−3)+(−4)=−7、(−3)×(−4)=12"},
+  {f:"x² + x − 6",   a:"(x+3)(x−2)",   hint:"3+(−2)=1、3×(−2)=−6"},
+  {f:"x² + 2x − 8",  a:"(x+4)(x−2)",   hint:"4+(−2)=2、4×(−2)=−8"},
+  {f:"x² − x − 6",   a:"(x+2)(x−3)",   hint:"2+(−3)=−1、2×(−3)=−6"},
+  {f:"x² − 2x − 15", a:"(x+3)(x−5)",   hint:"3+(−5)=−2、3×(−5)=−15"},
+  {f:"x² − 4",       a:"(x+2)(x−2)",   hint:"差の公式: x²−2²"},
+  {f:"x² − 49",      a:"(x+7)(x−7)",   hint:"差の公式: x²−7²"}
+];
+const STEP3_QS=[
+  {f:"2x² + 2x",        a:"2x(x+1)",         hint:"共通因数2xを括り出す"},
+  {f:"3x² + 9x",        a:"3x(x+3)",          hint:"共通因数3xを括り出す"},
+  {f:"4x² − 16",        a:"4(x+2)(x−2)",      hint:"共通因数4を括り出す → 差の公式"},
+  {f:"2x² − 18",        a:"2(x+3)(x−3)",      hint:"共通因数2を括り出す → 差の公式"},
+  {f:"3x² − 27",        a:"3(x+3)(x−3)",      hint:"共通因数3を括り出す → 差の公式"},
+  {f:"5x² − 20",        a:"5(x+2)(x−2)",      hint:"共通因数5を括り出す → 差の公式"},
+  {f:"2x² + 8x + 8",    a:"2(x+2)²",          hint:"共通因数2を括り出す → 完全平方"},
+  {f:"3x² + 6x + 3",    a:"3(x+1)²",          hint:"共通因数3を括り出す → 完全平方"},
+  {f:"x² + 4x + 4 − 9", a:"(x+2+3)(x+2−3) = (x+5)(x−1)", hint:"(x+2)²−3² と見て差の公式"},
+  {f:"ax² + ax",        a:"ax(x+1)",           hint:"共通因数axを括り出す"},
+  {f:"x(x+3) + 2(x+3)", a:"(x+3)(x+2)",       hint:"共通因数(x+3)を括り出す"},
+  {f:"x(x−1) − 2(x−1)", a:"(x−1)(x−2)",       hint:"共通因数(x−1)を括り出す"},
+  {f:"(x+1)² − 4",      a:"(x+3)(x−1)",       hint:"(x+1)²−2² → (x+1+2)(x+1−2)"},
+  {f:"(x−2)² − 9",      a:"(x+1)(x−5)",       hint:"(x−2)²−3² → (x−2+3)(x−2−3)"},
+  {f:"x⁴ − 1",          a:"(x²+1)(x+1)(x−1)", hint:"x⁴−1 = (x²+1)(x²−1) → さらに差の公式"}
+];
+
+let p0={evals:Array(10).fill(null),cur:0,done:false};
 let p1={q1:null,q2:new Set(),q3:null};
-let p2={step:1,cur:0,score:0,answered:false,done:false};
+let p2={step:1,cur:0,score:0,answered:false,done:false,
+  s0:{picks:new Set(),selected:false,pool:[],cur:0,evals:[],done:false,revealed:false},
+  s2cur:0,s2evals:Array(15).fill(null),s2done:false,
+  s3cur:0,s3evals:Array(15).fill(null),s3done:false};
 let p3={evals:Array(5).fill(null),cur:0,done:false};
 
 function switchPhase(n){
@@ -273,11 +382,13 @@ function renderP0(){
   const q=TEST1[p0.cur];
   el.innerHTML=
     pipHtml(TEST1.length,p0.cur)+
+    '<div class="msg-box">📍 テストは自分の現在地を知るためのもの。正直に◯△✕をつけよう！</div>'+
     '<div class="q-card">'+
       '<div class="q-num-badge">📝 問題'+(p0.cur+1)+' / '+TEST1.length+'</div>'+
       '<div class="q-formula">'+q.q+'</div>'+
       '<div class="q-direction">を因数分解せよ — まず紙に解いてみよう！</div>'+
       '<button class="reveal-btn" id="rb0" onclick="revealP0()">👀 答えを見る</button>'+
+      '<button class="dontknow-btn" id="dk0" onclick="dontknowP0()">🤔 分からない</button>'+
       '<div class="ans-box" id="ab0"><div class="ans-label">答え</div><div class="ans-val">'+q.a+'</div><div class="ans-hint">💡 '+q.hint+'</div></div>'+
       '<div class="eval-wrap" id="ew0">'+
         '<div class="eval-q">自分の答えはどうだった？</div>'+
@@ -293,7 +404,8 @@ function renderP0(){
       '<button class="next-btn" id="nb0" onclick="nextP0()" disabled>'+(p0.cur===TEST1.length-1?'結果を見る →':'次の問題 →')+'</button>'+
     '</div>';
 }
-function revealP0(){document.getElementById('ab0').className='ans-box show';document.getElementById('ew0').className='eval-wrap show';document.getElementById('rb0').style.display='none';}
+function revealP0(){document.getElementById('ab0').className='ans-box show';document.getElementById('ew0').className='eval-wrap show';document.getElementById('rb0').style.display='none';document.getElementById('dk0').style.display='none';}
+function dontknowP0(){p0.evals[p0.cur]='ng';document.getElementById('ab0').className='ans-box show';document.getElementById('ew0').className='eval-wrap show';document.getElementById('rb0').style.display='none';document.getElementById('dk0').style.display='none';['ok','half','ng'].forEach(k=>document.getElementById('e'+k+'0').className='e-btn e-'+k+(k==='ng'?' sel':''));document.getElementById('nb0').disabled=false;}
 function setE0(v){p0.evals[p0.cur]=v;['ok','half','ng'].forEach(k=>document.getElementById('e'+k+'0').className='e-btn e-'+k+(v===k?' sel':''));document.getElementById('nb0').disabled=false;}
 function nextP0(){if(p0.cur<TEST1.length-1){p0.cur++;renderP0();}else{p0.done=true;renderP0();}}
 
@@ -304,6 +416,7 @@ function renderP1(){
   const bc={ok:'rb-ok',half:'rb-half',ng:'rb-ng'};
   let rows=TEST1.map((q,i)=>'<div class="rrow"><span class="rformula">'+q.q+'</span><span class="rbadge '+bc[p0.evals[i]||'ng']+'">'+labels[p0.evals[i]||'ng']+'</span></div>').join('');
   el.innerHTML=
+    '<div class="msg-box">💎 間違いは宝物。どこでつまずいたかを知ることが、成長の第一歩！</div>'+
     '<div class="result-rows">'+rows+'</div>'+
     '<div class="sa-q">Q1. △や✕になった原因で一番あてはまるのは？</div>'+
     '<div class="sa-opts">'+
@@ -335,6 +448,7 @@ function saGo(){if(!saReady())return;p2.step=p1.q3;switchPhase(2);}
 function renderP2(){
   const el=document.getElementById('phase2');
   el.innerHTML=
+    '<div class="msg-box">⬆️ レベルアップの時間！自分のペースでじっくり進もう。</div>'+
     '<div class="step-nav">'+
       [['STEP 0','公式確認'],['STEP 1','使い分け'],['STEP 2','計算練習'],['STEP 3','応用']].map((s,i)=>
         '<button class="snav'+(p2.step===i?' active':'')+'" onclick="switchStep('+i+')">'+s[0]+'<span>'+s[1]+'</span></button>'
@@ -383,22 +497,202 @@ function renderStepContent(){
       '</div>';
     p2.answered=false;
   } else {
-    const info=[
-      {icon:'📖',title:'公式の確認',desc:'因数分解の4つの公式を例題と一緒に確認します。まだ公式が頭に入っていない人はここから。'},
-      null,
-      {icon:'🔁',title:'繰り返し計算練習',desc:'公式の使い分けはできた！あとはスピードと正確さを鍛えます。'},
-      {icon:'🧩',title:'複合・応用問題',desc:'共通因数を括り出してから公式を使うなど、手順が複数重なる問題に挑戦。'}
-    ][p2.step];
-    el.innerHTML=
-      '<div class="ph-card">'+
-        '<div class="ph-icon">'+info.icon+'</div>'+
-        '<div class="ph-title">'+info.title+'</div>'+
-        '<div class="ph-desc">'+info.desc+'</div>'+
-        '<div class="msg-box" style="text-align:left;margin-bottom:1rem">この機能は今後追加予定です。先生や教科書を使って練習してみましょう！</div>'+
-        '<button class="secondary-btn" onclick="switchStep(1)">STEP 1 に戻る</button>'+
-      '</div>';
+    if(p2.step===0){
+      // STEP0: 不安な公式を選んでその公式を練習
+      const s0=p2.s0;
+      if(!s0.selected){
+        el.innerHTML=
+          '<div class="q-card">'+
+            '<div class="q-num-badge">📖 STEP 0 — 公式を確認しよう</div>'+
+            '<div style="font-size:14px;font-weight:700;color:#1a1a2e;margin-bottom:12px">不安な公式を選んでください（複数OK）</div>'+
+            ['基本形 — x²+(a+b)x+ab = (x+a)(x+b)',
+             '完全平方 — x²+2ax+a² = (x+a)²',
+             '差の公式 — a²−b² = (a+b)(a−b)',
+             '共通因数 — ma+mb = m(a+b)'].map((t,i)=>
+              '<button class="sa-btn'+(s0.picks.has(i)?' sel':'')+'" style="margin-bottom:6px" onclick="s0pick('+i+')">'+t+'</button>'
+            ).join('')+
+            '<button class="primary-btn" style="margin-top:1rem" onclick="startS0()" '+(s0.picks.size>0?'':'disabled style="opacity:0.35;cursor:default"')+'>この公式を練習する →</button>'+
+          '</div>';
+      } else {
+        const pool=p2.s0.pool;
+        if(s0.done){
+          el.innerHTML=
+            '<div class="done-wrap">'+
+              '<div class="done-icon">📖</div>'+
+              '<div class="done-title">STEP 0 完了！</div>'+
+              '<div class="done-msg">公式の確認ができました。STEP 1 で使い分け練習に進もう！</div>'+
+              '<div class="done-btns">'+
+                '<button class="primary-btn" onclick="switchStep(1)">STEP 1 へ進む →</button>'+
+                '<button class="secondary-btn" onclick="resetS0()">別の公式を練習する</button>'+
+              '</div>'+
+            '</div>';
+        } else {
+          const q=pool[s0.cur];
+          el.innerHTML=
+            '<div class="formula-ref">'+
+              '<div class="formula-ref-title">📖 練習中の公式</div>'+
+              ['基本形|x²+(a+b)x+ab = (x+a)(x+b)','完全平方|x²+2ax+a² = (x+a)²','差の公式|a²−b² = (a+b)(a−b)','共通因数|ma+mb = m(a+b)']
+                .filter((_,i)=>s0.picks.has(i))
+                .map(r=>{const p=r.split('|');return'<div class="frow"><span class="fname">'+p[0]+'</span><span class="fexpr">'+p[1]+'</span></div>';}).join('')+
+            '</div>'+
+            pipHtml(pool.length,s0.cur)+
+            '<div class="q-card">'+
+              '<div class="q-num-badge">✏️ 問題'+(s0.cur+1)+' / '+pool.length+'</div>'+
+              '<div class="q-formula">'+q.q+'</div>'+
+              '<div class="q-direction">を因数分解せよ — 紙に書いてから確認しよう</div>'+
+              '<button class="reveal-btn" id="rbs0" onclick="revealS0()">👀 答えを見る</button>'+
+              '<button class="dontknow-btn" id="dks0" onclick="dkS0()">🤔 分からない</button>'+
+              '<div class="ans-box" id="abs0"><div class="ans-label">答え</div><div class="ans-val">'+q.a+'</div><div class="ans-hint">💡 '+q.hint+'</div></div>'+
+              '<div class="eval-wrap" id="ews0">'+
+                '<div class="eval-q">自分の答えはどうだった？</div>'+
+                '<div class="eval-row">'+
+                  '<button class="e-btn e-ok" id="eoks0" onclick="setES0(\'ok\')">◯ できた</button>'+
+                  '<button class="e-btn e-half" id="ehalfs0" onclick="setES0(\'half\')">△ 一部</button>'+
+                  '<button class="e-btn e-ng" id="engs0" onclick="setES0(\'ng\')">✕ 間違い</button>'+
+                '</div>'+
+              '</div>'+
+            '</div>'+
+            '<div class="nav-row">'+
+              '<span class="nav-count">'+(s0.cur+1)+' / '+pool.length+' 問目</span>'+
+              '<button class="next-btn" id="nbs0" onclick="nextS0()" disabled>'+(s0.cur===pool.length-1?'結果を見る →':'次へ →')+'</button>'+
+            '</div>';
+          s0.revealed=false;
+        }
+      }
+    } else if(p2.step===2){
+      renderStep2(el);
+    } else if(p2.step===3){
+      renderStep3(el);
+    }
   }
 }
+// STEP0 公式別問題プール
+const S0_POOLS=[
+  // 基本形
+  [{q:"x²+3x+2",a:"(x+1)(x+2)",hint:"1+2=3、1×2=2"},{q:"x²+5x+6",a:"(x+2)(x+3)",hint:"2+3=5、2×3=6"},{q:"x²+7x+12",a:"(x+3)(x+4)",hint:"3+4=7、3×4=12"},{q:"x²−3x+2",a:"(x−1)(x−2)",hint:"(−1)+(−2)=−3"},{q:"x²+x−6",a:"(x+3)(x−2)",hint:"3+(−2)=1、3×(−2)=−6"},{q:"x²−x−12",a:"(x+3)(x−4)",hint:"3+(−4)=−1"}],
+  // 完全平方
+  [{q:"x²+4x+4",a:"(x+2)²",hint:"4=2×2, 4=2²"},{q:"x²+6x+9",a:"(x+3)²",hint:"6=2×3, 9=3²"},{q:"x²+8x+16",a:"(x+4)²",hint:"8=2×4, 16=4²"},{q:"x²−4x+4",a:"(x−2)²",hint:"−4=2×(−2), 4=(−2)²"},{q:"x²−6x+9",a:"(x−3)²",hint:"−6=2×(−3), 9=(−3)²"},{q:"x²+10x+25",a:"(x+5)²",hint:"10=2×5, 25=5²"}],
+  // 差の公式
+  [{q:"x²−4",a:"(x+2)(x−2)",hint:"x²−2²"},{q:"x²−9",a:"(x+3)(x−3)",hint:"x²−3²"},{q:"x²−16",a:"(x+4)(x−4)",hint:"x²−4²"},{q:"x²−25",a:"(x+5)(x−5)",hint:"x²−5²"},{q:"x²−36",a:"(x+6)(x−6)",hint:"x²−6²"},{q:"x²−49",a:"(x+7)(x−7)",hint:"x²−7²"}],
+  // 共通因数
+  [{q:"2x²+4x",a:"2x(x+2)",hint:"共通因数2x"},{q:"3x²+9x",a:"3x(x+3)",hint:"共通因数3x"},{q:"4x²−8x",a:"4x(x−2)",hint:"共通因数4x"},{q:"2x²−8",a:"2(x+2)(x−2)",hint:"共通因数2 → 差の公式"},{q:"3x²−12",a:"3(x+2)(x−2)",hint:"共通因数3 → 差の公式"},{q:"2x²+8x+8",a:"2(x+2)²",hint:"共通因数2 → 完全平方"}],
+];
+
+function s0pick(i){if(p2.s0.picks.has(i))p2.s0.picks.delete(i);else p2.s0.picks.add(i);renderStepContent();}
+function startS0(){
+  // 選んだ公式の問題をまとめてシャッフル
+  let pool=[];
+  p2.s0.picks.forEach(i=>{pool=[...pool,...S0_POOLS[i]];});
+  p2.s0.pool=shuffle(pool).slice(0,Math.min(10,pool.length));
+  p2.s0.selected=true;p2.s0.cur=0;p2.s0.evals=[];p2.s0.done=false;
+  renderStepContent();
+}
+function revealS0(){document.getElementById('abs0').className='ans-box show';document.getElementById('ews0').className='eval-wrap show';document.getElementById('rbs0').style.display='none';document.getElementById('dks0').style.display='none';}
+function dkS0(){p2.s0.evals[p2.s0.cur]='ng';document.getElementById('abs0').className='ans-box show';document.getElementById('ews0').className='eval-wrap show';document.getElementById('rbs0').style.display='none';document.getElementById('dks0').style.display='none';['ok','half','ng'].forEach(k=>document.getElementById('e'+k+'s0').className='e-btn e-'+k+(k==='ng'?' sel':''));document.getElementById('nbs0').disabled=false;}
+function setES0(v){p2.s0.evals[p2.s0.cur]=v;['ok','half','ng'].forEach(k=>document.getElementById('e'+k+'s0').className='e-btn e-'+k+(v===k?' sel':''));document.getElementById('nbs0').disabled=false;}
+function nextS0(){if(p2.s0.cur<p2.s0.pool.length-1){p2.s0.cur++;renderStepContent();}else{p2.s0.done=true;renderStepContent();}}
+function resetS0(){p2.s0={picks:new Set(),selected:false,pool:[],cur:0,evals:[],done:false,revealed:false};renderStepContent();}
+
+/* ======= STEP2 描画 ======= */
+function renderStep2(el){
+  if(p2.s2done){
+    let ok=p2.s2evals.filter(v=>v==='ok').length;
+    let half=p2.s2evals.filter(v=>v==='half').length;
+    let ng=p2.s2evals.filter(v=>v==='ng').length;
+    const msgs=['もう少し！もう一度やってみよう。','いい感じ！STEP 3 にも挑戦してみよう。','よくできました！STEP 3 へ進もう！','完璧！'];
+    const mi=ok<=4?0:ok<=9?1:ok<=13?2:3;
+    el.innerHTML=
+      '<div class="done-wrap">'+
+        '<div class="done-icon">🔁</div>'+
+        '<div class="done-title">STEP 2 完了！</div>'+
+        '<div class="done-score">◯'+ok+' △'+half+' ✕'+ng+'</div>'+
+        '<div class="done-msg">'+msgs[mi]+'</div>'+
+        '<div class="done-btns">'+
+          '<button class="primary-btn" onclick="switchStep(3)">STEP 3 に挑戦する →</button>'+
+          '<button class="secondary-btn" onclick="resetStep2()">STEP 2 をもう一度やる</button>'+
+        '</div>'+
+      '</div>';
+    return;
+  }
+  const q=STEP2_QS[p2.s2cur];
+  el.innerHTML=
+    '<div class="msg-box">🔁 計算練習 — 紙に因数分解の答えを書いてから確認しよう！</div>'+
+    pipHtml(STEP2_QS.length,p2.s2cur)+
+    '<div class="q-card">'+
+      '<div class="q-num-badge">✏️ 問題'+(p2.s2cur+1)+' / '+STEP2_QS.length+'</div>'+
+      '<div class="q-formula">'+q.f+'</div>'+
+      '<div class="q-direction">を因数分解せよ</div>'+
+      '<button class="reveal-btn" id="rbs2" onclick="revealS2()">👀 答えを見る</button>'+
+      '<div class="ans-box" id="abs2"><div class="ans-label">答え</div><div class="ans-val">'+q.a+'</div><div class="ans-hint">💡 '+q.hint+'</div></div>'+
+      '<div class="eval-wrap" id="ews2">'+
+        '<div class="eval-q">自分の答えはどうだった？</div>'+
+        '<div class="eval-row">'+
+          '<button class="e-btn e-ok" id="eoks2" onclick="setES2(\'ok\')">◯ できた</button>'+
+          '<button class="e-btn e-half" id="ehalfs2" onclick="setES2(\'half\')">△ 一部</button>'+
+          '<button class="e-btn e-ng" id="engs2" onclick="setES2(\'ng\')">✕ 間違い</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="nav-row">'+
+      '<span class="nav-count">'+(p2.s2cur+1)+' / '+STEP2_QS.length+' 問目</span>'+
+      '<button class="next-btn" id="nbs2" onclick="nextS2()" disabled>'+(p2.s2cur===STEP2_QS.length-1?'結果を見る →':'次の問題 →')+'</button>'+
+    '</div>';
+}
+function revealS2(){document.getElementById('abs2').className='ans-box show';document.getElementById('ews2').className='eval-wrap show';document.getElementById('rbs2').style.display='none';}
+function setES2(v){p2.s2evals[p2.s2cur]=v;['ok','half','ng'].forEach(k=>document.getElementById('e'+k+'s2').className='e-btn e-'+k+(v===k?' sel':''));document.getElementById('nbs2').disabled=false;}
+function nextS2(){if(p2.s2cur<STEP2_QS.length-1){p2.s2cur++;renderP2();}else{p2.s2done=true;renderP2();}}
+function resetStep2(){p2.s2cur=0;p2.s2evals=Array(15).fill(null);p2.s2done=false;renderP2();}
+
+/* ======= STEP3 描画 ======= */
+function renderStep3(el){
+  if(p2.s3done){
+    let ok=p2.s3evals.filter(v=>v==='ok').length;
+    let half=p2.s3evals.filter(v=>v==='half').length;
+    let ng=p2.s3evals.filter(v=>v==='ng').length;
+    const msgs=['もう少し！STEP 2 に戻って練習してみよう。','いい感じ！もう一度挑戦してみよう。','よくできました！再テストに挑戦しよう！','完璧！再テストへ進もう！'];
+    const mi=ok<=4?0:ok<=9?1:ok<=13?2:3;
+    el.innerHTML=
+      '<div class="done-wrap">'+
+        '<div class="done-icon">🧩</div>'+
+        '<div class="done-title">STEP 3 完了！</div>'+
+        '<div class="done-score">◯'+ok+' △'+half+' ✕'+ng+'</div>'+
+        '<div class="done-msg">'+msgs[mi]+'</div>'+
+        '<div class="done-btns">'+
+          '<button class="primary-btn" onclick="switchPhase(3)">再テストに挑戦する →</button>'+
+          '<button class="secondary-btn" onclick="resetStep3()">STEP 3 をもう一度やる</button>'+
+        '</div>'+
+      '</div>';
+    return;
+  }
+  const q=STEP3_QS[p2.s3cur];
+  el.innerHTML=
+    '<div class="msg-box">🧩 応用問題 — 手順が複数ある問題に挑戦！紙に書いてから確認しよう。</div>'+
+    pipHtml(STEP3_QS.length,p2.s3cur)+
+    '<div class="q-card">'+
+      '<div class="q-num-badge">✏️ 問題'+(p2.s3cur+1)+' / '+STEP3_QS.length+'</div>'+
+      '<div class="q-formula">'+q.f+'</div>'+
+      '<div class="q-direction">を因数分解せよ</div>'+
+      '<button class="reveal-btn" id="rbs3" onclick="revealS3()">👀 答えを見る</button>'+
+      '<div class="ans-box" id="abs3"><div class="ans-label">答え</div><div class="ans-val">'+q.a+'</div><div class="ans-hint">💡 '+q.hint+'</div></div>'+
+      '<div class="eval-wrap" id="ews3">'+
+        '<div class="eval-q">自分の答えはどうだった？</div>'+
+        '<div class="eval-row">'+
+          '<button class="e-btn e-ok" id="eoks3" onclick="setES3(\'ok\')">◯ できた</button>'+
+          '<button class="e-btn e-half" id="ehalfs3" onclick="setES3(\'half\')">△ 一部</button>'+
+          '<button class="e-btn e-ng" id="engs3" onclick="setES3(\'ng\')">✕ 間違い</button>'+
+        '</div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="nav-row">'+
+      '<span class="nav-count">'+(p2.s3cur+1)+' / '+STEP3_QS.length+' 問目</span>'+
+      '<button class="next-btn" id="nbs3" onclick="nextS3()" disabled>'+(p2.s3cur===STEP3_QS.length-1?'結果を見る →':'次の問題 →')+'</button>'+
+    '</div>';
+}
+function revealS3(){document.getElementById('abs3').className='ans-box show';document.getElementById('ews3').className='eval-wrap show';document.getElementById('rbs3').style.display='none';}
+function setES3(v){p2.s3evals[p2.s3cur]=v;['ok','half','ng'].forEach(k=>document.getElementById('e'+k+'s3').className='e-btn e-'+k+(v===k?' sel':''));document.getElementById('nbs3').disabled=false;}
+function nextS3(){if(p2.s3cur<STEP3_QS.length-1){p2.s3cur++;renderP2();}else{p2.s3done=true;renderP2();}}
+function resetStep3(){p2.s3cur=0;p2.s3evals=Array(15).fill(null);p2.s3done=false;renderP2();}
+
 function ansStep1(idx){
   if(p2.answered)return;
   p2.answered=true;
@@ -433,23 +727,48 @@ function renderP3(){
     const bc={ok:'rb-ok',half:'rb-half',ng:'rb-ng'};
     let ok=0,half=0,ng=0;
     p3.evals.forEach(v=>{if(v==='ok')ok++;else if(v==='half')half++;else ng++;});
+
+    // パターン別に集計して比較
+    const patterns=['基本形','差の公式','完全平方','共通因数','応用'];
+    // TEST2は各パターン2問ずつ（順番：基本2,差2,完全2,共通2,応用2）
+    const patStart=[0,2,4,6,8];
+    // 力試し結果（TEST1も同じパターン順）
+    const t1ok=patStart.map(s=>{let c=0;for(let i=s;i<s+2;i++)if(p0.evals[i]==='ok')c++;return c;});
+    const t2ok=patStart.map(s=>{let c=0;for(let i=s;i<s+2;i++)if(p3.evals[i]==='ok')c++;return c;});
+
+    let compareRows=patterns.map((name,pi)=>{
+      const before=t1ok[pi], after=t2ok[pi];
+      const arrow=after>before?'<span style="color:#27500a;font-weight:700">↑ アップ</span>':after===before?'<span style="color:#888">→ 同じ</span>':'<span style="color:#d4537e;font-weight:700">↓ ダウン</span>';
+      return '<div class="rrow">'+
+        '<span style="font-size:13px;color:#1a1a2e;flex:1">'+name+'</span>'+
+        '<span class="rbadge rb-half" style="min-width:42px;text-align:center">'+before+'/2</span>'+
+        '<span style="color:#aaa;font-size:12px;margin:0 4px">→</span>'+
+        '<span class="rbadge rb-ok" style="min-width:42px;text-align:center">'+after+'/2</span>'+
+        '<span style="margin-left:8px;font-size:12px">'+arrow+'</span>'+
+      '</div>';
+    }).join('');
+
     const msgs=['まだ難しいところが残っています。焦らず、STEPを戻って練習を重ねましょう。','着実に伸びています！△や✕の問題を中心にもう一度練習してみましょう。','大きく伸びています！ほとんどの問題で公式を使い分けられるようになりました。','完璧！次の単元に進みましょう！'];
-    const mi=ok<=1?0:ok<=2?1:ok<=3?2:3;
+    const mi=ok<=3?0:ok<=5?1:ok<=8?2:3;
     el.innerHTML=
       '<div class="done-wrap" style="text-align:left">'+
         '<div style="text-align:center;margin-bottom:1.25rem">'+
           '<div class="done-icon">🎉</div>'+
           '<div class="done-title">再テスト 完了！</div>'+
         '</div>'+
-        '<div class="result-rows">'+TEST2.map((q,i)=>'<div class="rrow"><span class="rformula">'+q.q+'</span><span class="rbadge '+bc[p3.evals[i]||'ng']+'">'+labels[p3.evals[i]||'ng']+'</span></div>').join('')+'</div>'+
         '<div class="stat-row">'+
           '<div class="stat-c"><div class="stat-n" style="color:#27500a">'+ok+'</div><div class="stat-l">◯ できた</div></div>'+
           '<div class="stat-c"><div class="stat-n" style="color:#ba7517">'+half+'</div><div class="stat-l">△ 一部</div></div>'+
           '<div class="stat-c"><div class="stat-n" style="color:#d4537e">'+ng+'</div><div class="stat-l">✕ 間違い</div></div>'+
         '</div>'+
+        '<div style="font-size:12px;font-weight:700;color:var(--skytext2);margin:1rem 0 6px">📊 パターン別 前回との比較</div>'+
+        '<div style="font-size:11px;color:#888;margin-bottom:8px;display:flex;gap:8px;padding:0 4px">'+
+          '<span style="flex:1">パターン</span><span style="min-width:42px;text-align:center">力試し</span><span style="margin:0 4px;opacity:0"> </span><span style="min-width:42px;text-align:center">再テスト</span><span style="margin-left:8px;min-width:60px"> </span>'+
+        '</div>'+
+        '<div class="result-rows" style="margin-bottom:1rem">'+compareRows+'</div>'+
         '<div class="msg-box">'+msgs[mi]+'</div>'+
         '<div class="done-btns">'+
-          (ok>=4
+          (ok>=8
             ? '<button class="primary-btn" onclick="alert(\'次の単元へ！よくがんばりました！\')">次の単元に進む →</button>'
             : '<button class="primary-btn" onclick="switchPhase(1)">もう一度自己分析して練習する →</button>')+
           '<button class="secondary-btn" onclick="resetP3()">もう一度再テストする</button>'+
@@ -460,11 +779,13 @@ function renderP3(){
   const q=TEST2[p3.cur];
   el.innerHTML=
     pipHtml(TEST2.length,p3.cur)+
+    '<div class="msg-box">📍 テストは自分の現在地を知るためのもの。練習の成果を確かめよう！</div>'+
     '<div class="q-card">'+
       '<div class="q-num-badge">🔁 問題'+(p3.cur+1)+' / '+TEST2.length+'</div>'+
       '<div class="q-formula">'+q.q+'</div>'+
       '<div class="q-direction">を因数分解せよ — まず紙に解いてみよう！</div>'+
       '<button class="reveal-btn" id="rb3" onclick="revealP3()">👀 答えを見る</button>'+
+      '<button class="dontknow-btn" id="dk3" onclick="dontknowP3()">🤔 分からない</button>'+
       '<div class="ans-box" id="ab3"><div class="ans-label">答え</div><div class="ans-val">'+q.a+'</div><div class="ans-hint">💡 '+q.hint+'</div></div>'+
       '<div class="eval-wrap" id="ew3">'+
         '<div class="eval-q">自分の答えはどうだった？</div>'+
@@ -480,10 +801,11 @@ function renderP3(){
       '<button class="next-btn" id="nb3" onclick="nextP3()" disabled>'+(p3.cur===TEST2.length-1?'結果を見る →':'次の問題 →')+'</button>'+
     '</div>';
 }
-function revealP3(){document.getElementById('ab3').className='ans-box show';document.getElementById('ew3').className='eval-wrap show';document.getElementById('rb3').style.display='none';}
+function revealP3(){document.getElementById('ab3').className='ans-box show';document.getElementById('ew3').className='eval-wrap show';document.getElementById('rb3').style.display='none';document.getElementById('dk3').style.display='none';}
+function dontknowP3(){p3.evals[p3.cur]='ng';document.getElementById('ab3').className='ans-box show';document.getElementById('ew3').className='eval-wrap show';document.getElementById('rb3').style.display='none';document.getElementById('dk3').style.display='none';['ok','half','ng'].forEach(k=>document.getElementById('e'+k+'3').className='e-btn e-'+k+(k==='ng'?' sel':''));document.getElementById('nb3').disabled=false;}
 function setE3(v){p3.evals[p3.cur]=v;['ok','half','ng'].forEach(k=>document.getElementById('e'+k+'3').className='e-btn e-'+k+(v===k?' sel':''));document.getElementById('nb3').disabled=false;}
 function nextP3(){if(p3.cur<TEST2.length-1){p3.cur++;renderP3();}else{p3.done=true;renderP3();}}
-function resetP3(){p3.evals=Array(5).fill(null);p3.cur=0;p3.done=false;renderP3();}
+function resetP3(){p3.evals=Array(10).fill(null);p3.cur=0;p3.done=false;renderP3();}
 
 renderP0();
 </script>
